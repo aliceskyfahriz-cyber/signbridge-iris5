@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SignBridge — Two-Way ASL Conversation</title>
+<style>
+  :root{--bg:#0b0b0f;--panel:#17171f;--ink:#ffffff;--muted:#c9c9d4;--accent:#ffd60a;--accent-ink:#111;--ok:#3ddc84;--line:#3a3a48}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:20px;line-height:1.5}
+  header{padding:28px 20px 8px;text-align:center}
+  h1{font-size:44px;margin:0;letter-spacing:.5px}
+  h1 .dot{color:var(--accent)}
+  .tag{color:var(--muted);font-size:22px;margin:6px 0 0}
+  .modebar{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:18px 0 4px}
+  .modebar button{font-size:19px;font-weight:700;padding:12px 22px;border-radius:999px;border:3px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+  .modebar button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  main{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:1200px;margin:20px auto;padding:0 20px}
+  @media(max-width:820px){main{grid-template-columns:1fr}}
+  section{background:var(--panel);border:2px solid var(--line);border-radius:20px;padding:22px}
+  h2{font-size:28px;margin:0 0 4px}
+  .sub{color:var(--muted);margin:0 0 16px;font-size:18px}
+  video{width:100%;border-radius:14px;background:#000;aspect-ratio:16/9;object-fit:contain}
+  .row{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0}
+  button.act{font-size:20px;font-weight:800;padding:14px 24px;border-radius:14px;border:0;background:var(--accent);color:var(--accent-ink);cursor:pointer}
+  button.ghost{font-size:19px;font-weight:700;padding:14px 20px;border-radius:14px;border:3px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button:focus-visible,textarea:focus-visible,input:focus-visible{outline:4px solid var(--accent);outline-offset:2px}
+  textarea{width:100%;font-size:24px;padding:14px;border-radius:14px;border:3px solid var(--line);background:#0e0e14;color:var(--ink);min-height:96px}
+  .result{background:#0e0e14;border:2px solid var(--line);border-radius:14px;padding:18px;min-height:110px}
+  .result .big{font-size:34px;font-weight:800;line-height:1.3}
+  .meta{color:var(--muted);font-size:17px;margin-top:8px}
+  .chips{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+  .chips button{font-size:18px;padding:10px 16px;border-radius:999px;border:2px solid var(--line);background:#0e0e14;color:var(--ink);cursor:pointer}
+  .status{font-weight:700;color:var(--accent);min-height:30px}
+  footer{max-width:1200px;margin:0 auto 40px;padding:0 20px;color:var(--muted);font-size:17px}
+  .how{background:var(--panel);border:2px solid var(--line);border-radius:20px;padding:22px;margin-top:20px}
+  code{background:#0e0e14;padding:2px 8px;border-radius:8px;font-size:16px}
+</style>
+</head>
+<body>
+<header>
+  <h1>SignBridge<span class="dot">.</span></h1>
+  <p class="tag">A two-way conversation bridge between ASL and English — powered by Sign-Speak IRIS&nbsp;5.</p>
+  <div class="modebar" role="group" aria-label="Demo mode">
+    <button id="modeSample" aria-pressed="true">Sample mode (no key needed)</button>
+    <button id="modeLive" aria-pressed="false">Live mode (local server + API key)</button>
+  </div>
+  <p class="status" id="modeStatus" aria-live="polite">Sample mode: real pre-generated Sign-Speak outputs, works anywhere.</p>
+</header>
+
+<main>
+  <section aria-labelledby="hSign">
+    <h2 id="hSign">🤟 Sign → Text</h2>
+    <p class="sub">A Deaf signer signs to the camera or uploads a clip. IRIS&nbsp;5 (<code>iris.5.glance</code>) returns English text with timed segments.</p>
+    <video id="camVideo" playsinline muted controls></video>
+    <div class="row">
+      <button class="act" id="btnSampleClip">Use sample clip</button>
+      <button class="ghost" id="btnCamera">Open camera</button>
+      <button class="ghost" id="btnRecord" disabled>Record 5s</button>
+      <label class="ghost" style="display:inline-flex;align-items:center;cursor:pointer">Upload video
+        <input id="fileInput" type="file" accept="video/*" hidden>
+      </label>
+    </div>
+    <div class="row">
+      <button class="act" id="btnTranslate" disabled>Translate signing</button>
+    </div>
+    <p class="status" id="signStatus" aria-live="polite"></p>
+    <div class="result" aria-live="polite">
+      <div class="big" id="signText">Your translation will appear here, big and clear.</div>
+      <div class="meta" id="signMeta"></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="hSpeak">
+    <h2 id="hSpeak">⌨️ Text → Sign</h2>
+    <p class="sub">A hearing partner types. The Sign-Speak avatar (<code>slg.3</code>) signs it back in ASL video.</p>
+    <label for="typeText" style="font-weight:700">Type a message</label>
+    <textarea id="typeText" maxlength="300">Hello, thank you.</textarea>
+    <div class="chips" aria-label="Quick phrases">
+      <button data-phrase="Hello, thank you.">Hello, thank you.</button>
+      <button data-phrase="Nice to meet you.">Nice to meet you.</button>
+      <button data-phrase="How can I help you today?">How can I help you today?</button>
+      <button data-phrase="Please wait a moment.">Please wait a moment.</button>
+    </div>
+    <div class="row">
+      <button class="act" id="btnGenerate">Sign it</button>
+      <select id="avatarSel" aria-label="Avatar" style="font-size:19px;padding:12px;border-radius:12px;background:#0e0e14;color:var(--ink);border:3px solid var(--line)">
+        <option value="default-female">Default female signer</option>
+        <option value="default-male">Default male signer</option>
+        <option value="v2-subject-1">Subject 1 (v2)</option>
+        <option value="v2-subject-2">Subject 2 (v2)</option>
+        <option value="v2-subject-3">Subject 3 (v2)</option>
+      </select>
+    </div>
+    <p class="status" id="genStatus" aria-live="polite"></p>
+    <video id="avatarVideo" controls playsinline></video>
+    <div class="meta" id="genMeta"></div>
+  </section>
+</main>
+
+<footer>
+  <div class="how">
+    <h2 style="font-size:24px">How it works</h2>
+    <p><strong>Sign → Text:</strong> the clip is sent to <code>POST /v1/sign/translations</code> with model <code>iris.5.glance</code>; the job is polled at <code>GET /v1/sign/translations/{id}</code> until <code>completed</code>, returning <code>text</code>, timed <code>segments</code> and a <code>confidence</code> score. A real-time path (<code>POST /v1/realtime/calls</code>, WebRTC) is the production upgrade for live captions.</p>
+    <p><strong>Text → Sign:</strong> text goes to <code>POST /v1/sign/generations</code> with an <code>slg.3</code> model and chosen avatar; polling returns a short-lived MP4 URL of the avatar signing.</p>
+    <p><strong>Why two modes?</strong> The API key must never ship in a public page. Sample mode replays real outputs generated during development so anyone can try the experience. Live mode runs through a small local proxy (<code>server.py</code>) that holds the key server-side — the same architecture a production deployment would use, with publishable keys + quotas for browser clients.</p>
+    <p>Designed for Deaf-first use: huge type, high contrast, no audio required, every state announced visually, keyboard friendly.</p>
+  </div>
+</footer>
+
+<script>
+const $=id=>document.getElementById(id);
+let mode="sample", clipBlob=null, clipMime="video/mp4", stream=null, recorder=null, chunks=[];
+
+function setMode(m){
+  mode=m;
+  $("modeSample").setAttribute("aria-pressed",m==="sample");
+  $("modeLive").setAttribute("aria-pressed",m==="live");
+  $("modeStatus").textContent = m==="sample"
+    ? "Sample mode: real pre-generated Sign-Speak outputs, works anywhere."
+    : "Live mode: calls go through the local proxy (server.py) which holds the API key.";
+}
+$("modeSample").onclick=()=>setMode("sample");
+$("modeLive").onclick=async()=>{
+  try{const r=await fetch("/api/health");const j=await r.json();
+    if(j.live){setMode("live");}else{$("modeStatus").textContent="Live proxy reachable but no API key configured — staying in sample mode.";}
+  }catch(e){$("modeStatus").textContent="No local proxy found. Run: python3 server.py — staying in sample mode.";}
+};
+
+$("btnSampleClip").onclick=()=>{
+  $("camVideo").src="assets/sample-avatar-hello.mp4";
+  clipBlob="sample"; clipMime="video/mp4";
+  $("btnTranslate").disabled=false;
+  $("signStatus").textContent="Sample clip loaded: avatar signing “Hello, thank you.”";
+};
+$("fileInput").onchange=e=>{
+  const f=e.target.files[0]; if(!f)return;
+  clipBlob=f; clipMime=f.type||"video/mp4";
+  $("camVideo").src=URL.createObjectURL(f);
+  $("btnTranslate").disabled=false;
+  $("signStatus").textContent="Clip ready: "+f.name;
+};
+$("btnCamera").onclick=async()=>{
+  try{stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
+    $("camVideo").srcObject=stream; $("camVideo").play();
+    $("btnRecord").disabled=false; $("signStatus").textContent="Camera on. Frame your upper body, then record.";
+  }catch(e){$("signStatus").textContent="Camera unavailable: "+e.message;}
+};
+$("btnRecord").onclick=()=>{
+  chunks=[]; recorder=new MediaRecorder(stream);
+  recorder.ondataavailable=e=>chunks.push(e.data);
+  recorder.onstop=()=>{
+    clipBlob=new Blob(chunks,{type:recorder.mimeType}); clipMime=recorder.mimeType;
+    $("camVideo").srcObject=null; $("camVideo").src=URL.createObjectURL(clipBlob);
+    $("btnTranslate").disabled=false; $("signStatus").textContent="Recording ready — tap Translate signing.";
+  };
+  recorder.start(); $("signStatus").textContent="Recording… sign now (5 seconds).";
+  setTimeout(()=>recorder.state!=="inactive"&&recorder.stop(),5000);
+};
+
+function blobToB64(blob){return new Promise((res,rej)=>{const r=new FileReader();
+  r.onload=()=>res(r.result.split(",")[1]); r.onerror=rej; r.readAsDataURL(blob);});}
+
+$("btnTranslate").onclick=async()=>{
+  $("btnTranslate").disabled=true;
+  if(mode==="sample"){
+    $("signStatus").textContent="Translating with IRIS 5 (sample replay)…";
+    const j=await (await fetch("assets/sample-translation.json")).json();
+    await new Promise(r=>setTimeout(r,900));
+    $("signText").textContent=j.text;
+    $("signMeta").textContent=`Model ${j.model} · confidence ${(j.confidence*100).toFixed(0)}% · segment ${j.segments[0].start}s–${j.segments[0].end}s · billed ${j.usage.input_seconds}s`;
+    $("signStatus").textContent="Done.";
+  }else{
+    try{
+      $("signStatus").textContent="Sending clip to IRIS 5…";
+      const blob = clipBlob==="sample" ? await (await fetch("assets/sample-avatar-hello.mp4")).blob() : clipBlob;
+      const data=await blobToB64(blob);
+      const r=await fetch("/api/translate",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({data,mime_type:clipMime.split(";")[0]})});
+      const j=await r.json();
+      if(!r.ok) throw new Error(j.error||r.status);
+      $("signText").textContent=j.text||"(no text recognized)";
+      $("signMeta").textContent=`Model ${j.model} · confidence ${j.confidence!=null?(j.confidence*100).toFixed(0)+"%":"—"} · billed ${j.usage?j.usage.input_seconds:"?"}s`;
+      $("signStatus").textContent="Done.";
+    }catch(e){$("signStatus").textContent="Live translation failed: "+e.message;}
+  }
+  $("btnTranslate").disabled=false;
+};
+
+document.querySelectorAll(".chips button").forEach(b=>b.onclick=()=>$("typeText").value=b.dataset.phrase);
+
+$("btnGenerate").onclick=async()=>{
+  const text=$("typeText").value.trim(); if(!text)return;
+  $("btnGenerate").disabled=true;
+  if(mode==="sample"){
+    $("genStatus").textContent="Generating avatar signing (sample replay)…";
+    await new Promise(r=>setTimeout(r,900));
+    $("avatarVideo").src="assets/sample-avatar-hello.mp4"; $("avatarVideo").play();
+    $("genMeta").textContent="Sample: “Hello, thank you.” signed by default-female (slg.3.xs, 1.55s). Switch to live mode to sign your own text.";
+    $("genStatus").textContent="Done.";
+  }else{
+    try{
+      $("genStatus").textContent="Avatar is signing…";
+      const r=await fetch("/api/generate",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({text,avatar:$("avatarSel").value})});
+      const j=await r.json();
+      if(!r.ok) throw new Error(j.error||r.status);
+      $("avatarVideo").src=j.output.url; $("avatarVideo").play();
+      $("genMeta").textContent=`Model ${j.model} · avatar ${j.avatar} · ${j.output.duration_sec}s · billed ${j.usage?j.usage.input_seconds:"?"}s`;
+      $("genStatus").textContent="Done.";
+    }catch(e){$("genStatus").textContent="Live generation failed: "+e.message;}
+  }
+  $("btnGenerate").disabled=false;
+};
+</script>
+</body>
+</html>

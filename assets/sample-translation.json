@@ -1,0 +1,18 @@
+{
+ "id": "slrtx_53002d81f1d14acaabcdd0441cfde889",
+ "status": "completed",
+ "model": "iris.5.glance",
+ "text": "Hello, thank you.",
+ "confidence": 0.72776718807708,
+ "usage": {
+  "input_seconds": 1.55
+ },
+ "segments": [
+  {
+   "end": 1.4,
+   "id": "seg_67aa300f2e2346109412b74e48bfff77",
+   "start": 0.45,
+   "text": "Hello, thank you."
+  }
+ ]
+}
